@@ -10,11 +10,14 @@ public protocol SecretStoring: Sendable {
 public final class KeychainStore: SecretStoring, Sendable {
     public static let shared = KeychainStore()
     private let service: String
-    private let legacyService: String?
+    private let legacyServices: [String]
 
-    public init(service: String = "com.cadence.credentials", legacyService: String? = "com.aibar.credentials") {
+    public init(
+        service: String = "com.devmj.cadence.credentials",
+        legacyServices: [String] = ["com.cadence.credentials", "com.aibar.credentials"]
+    ) {
         self.service = service
-        self.legacyService = legacyService
+        self.legacyServices = legacyServices
     }
 
     public func saveSecret(_ value: String, for accountId: UUID) throws {
@@ -45,15 +48,16 @@ public final class KeychainStore: SecretStoring, Sendable {
         if let value = readGenericPassword(service: service, account: accountId.uuidString) {
             return value
         }
-        if let legacyService, let legacy = readGenericPassword(service: legacyService, account: accountId.uuidString) {
-            return legacy
+        for legacy in legacyServices {
+            if let value = readGenericPassword(service: legacy, account: accountId.uuidString) {
+                return value
+            }
         }
         return nil
     }
 
     public func deleteSecret(for accountId: UUID) {
-        let services = [service, legacyService].compactMap { $0 }
-        for svc in services {
+        for svc in [service] + legacyServices {
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: svc,

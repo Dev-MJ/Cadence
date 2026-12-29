@@ -37,7 +37,7 @@ final class StatusItemManager: NSObject, NSPopoverDelegate {
     func rebuildStatusItems() {
         if statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.autosaveName = "com.cadence.mainStatusItem"
+            item.autosaveName = "com.devmj.cadence.mainStatusItem"
             if let button = item.button {
                 button.target = self
                 button.action = #selector(handleStatusItemClick(_:))

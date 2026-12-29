@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Cadence"
-BUNDLE_ID="${CADENCE_BUNDLE_ID:-com.cadence.app}"
+BUNDLE_ID="${CADENCE_BUNDLE_ID:-com.devmj.cadence}"
 VERSION="${CADENCE_VERSION:-0.0.1}"
 BUILD_NUMBER="${CADENCE_BUILD_NUMBER:-1}"
 FEED_URL="${CADENCE_FEED_URL:-https://github.com/Dev-MJ/Cadence/releases/latest/download/appcast.xml}"
