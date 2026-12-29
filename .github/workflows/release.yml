@@ -1,0 +1,48 @@
+name: Release Cadence
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build & sign Sparkle release archive
+        env:
+          CADENCE_VERSION: ${{ github.ref_name }}
+          CADENCE_BUILD_NUMBER: ${{ github.run_number }}
+          CADENCE_FEED_URL: https://github.com/${{ github.repository }}/releases/latest/download/appcast.xml
+          CADENCE_PUBLIC_ED_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+          CADENCE_DOWNLOAD_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
+        run: |
+          VERSION="${CADENCE_VERSION#v}"
+          export CADENCE_VERSION="$VERSION"
+          if [[ "$VERSION" == *"beta"* ]]; then
+            export CADENCE_CHANNEL="beta"
+          fi
+          if [[ -n "${{ secrets.SPARKLE_PRIVATE_ED_KEY }}" ]]; then
+            printf '%s' "${{ secrets.SPARKLE_PRIVATE_ED_KEY }}" > /tmp/sparkle_ed_key
+            export SPARKLE_PRIVATE_KEY_FILE=/tmp/sparkle_ed_key
+          fi
+          chmod +x scripts/build-app.sh scripts/release.sh
+          ./scripts/release.sh
+          rm -f /tmp/sparkle_ed_key
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, 'beta') }}
+          files: |
+            dist/Cadence-*.zip
+            dist/appcast.xml
