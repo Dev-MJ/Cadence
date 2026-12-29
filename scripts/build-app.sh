@@ -7,7 +7,7 @@ BUNDLE_ID="${CADENCE_BUNDLE_ID:-com.devmj.cadence}"
 VERSION="${CADENCE_VERSION:-0.0.1}"
 BUILD_NUMBER="${CADENCE_BUILD_NUMBER:-1}"
 FEED_URL="${CADENCE_FEED_URL:-https://github.com/Dev-MJ/Cadence/releases/latest/download/appcast.xml}"
-PUBLIC_ED_KEY="${CADENCE_PUBLIC_ED_KEY:-REPLACE_WITH_EDDSA_PUBLIC_KEY}"
+PUBLIC_ED_KEY="${CADENCE_PUBLIC_ED_KEY:-PkMi/gfBCqqq6HQBwAA42oJRpfgisqISFb7AGxG4nhQ=}"
 CONFIG="${1:-release}"
 
 echo "==> Building ${APP_NAME} (${CONFIG})..."
@@ -83,10 +83,27 @@ EOF
 
 SIGN_IDENTITY="${CADENCE_CODESIGN_IDENTITY:--}"
 echo "==> Signing ${APP_BUNDLE} with identity '${SIGN_IDENTITY}'..."
-if [[ -d "${APP_BUNDLE}/Contents/Frameworks/Sparkle.framework" ]]; then
-  codesign --force --deep --sign "$SIGN_IDENTITY" "${APP_BUNDLE}/Contents/Frameworks/Sparkle.framework"
+SIGN_FLAGS=(--force)
+if [[ "$SIGN_IDENTITY" != "-" ]]; then
+  SIGN_FLAGS+=(--options runtime --timestamp)
 fi
-codesign --force --sign "$SIGN_IDENTITY" "${APP_BUNDLE}"
+
+SPARKLE_DIR="${APP_BUNDLE}/Contents/Frameworks/Sparkle.framework"
+if [[ -d "$SPARKLE_DIR" ]]; then
+  SPARKLE_VER="${SPARKLE_DIR}/Versions/B"
+  for nested in \
+    "${SPARKLE_VER}/XPCServices/Installer.xpc" \
+    "${SPARKLE_VER}/XPCServices/Downloader.xpc" \
+    "${SPARKLE_VER}/Autoupdate" \
+    "${SPARKLE_VER}/Updater.app"; do
+    if [[ -e "$nested" ]]; then
+      codesign "${SIGN_FLAGS[@]}" --sign "$SIGN_IDENTITY" "$nested"
+    fi
+  done
+  codesign "${SIGN_FLAGS[@]}" --sign "$SIGN_IDENTITY" "$SPARKLE_DIR"
+fi
+codesign "${SIGN_FLAGS[@]}" --sign "$SIGN_IDENTITY" "${APP_BUNDLE}"
+codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 
 echo "==> Built: ${APP_BUNDLE}"
 echo "    Run with: open \"${APP_BUNDLE}\""

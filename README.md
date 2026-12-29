@@ -66,8 +66,7 @@
 ### 1. GitHub Releases에서 다운로드 (권장)
 1. [Releases 페이지](https://github.com/Dev-MJ/Cadence/releases)에서 최신 `Cadence-x.y.z.zip` 파일을 다운로드합니다.
 2. 압축을 풀고 `Cadence.app`을 `/Applications` 폴더로 이동합니다.
-3. `Cadence.app`을 실행합니다.
-   - *(초기 미공증 빌드 실행 시 macOS 보안 경고가 뜨면 `xattr -dr com.apple.quarantine /Applications/Cadence.app` 실행 또는 시스템 설정 → 개인정보 보호 및 보안에서 허용)*
+3. `Cadence.app`을 실행합니다. *(Developer ID 서명 및 Apple 공증 완료 — 별도 보안 해제 없이 바로 실행되며, 이후 Sparkle 2 자동 업데이트를 지원합니다.)*
 
 ### 2. 소스에서 직접 빌드
 ```bash
