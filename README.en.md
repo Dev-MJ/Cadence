@@ -22,6 +22,11 @@
 
 ---
 
+<p align="center">
+  <img src="docs/images/menu-bar.png" alt="Claude, Codex, and Gemini usage in the macOS menu bar" width="390" /><br />
+  <img src="docs/images/popover-en.png" alt="Cadence popover showing usage and time until reset for each sample account" width="386" />
+</p>
+
 ## Install
 
 **macOS 15 or later**

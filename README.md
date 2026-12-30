@@ -22,6 +22,11 @@
 
 ---
 
+<p align="center">
+  <img src="docs/images/menu-bar.png" alt="메뉴 막대에 표시된 Claude, Codex, Gemini 사용률" width="390" /><br />
+  <img src="docs/images/popover-ko.png" alt="샘플 계정별 사용량과 초기화까지 남은 시간을 보여 주는 Cadence 팝오버" width="386" />
+</p>
+
 ## 설치
 
 **macOS 15 이상**
