@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         store.onSettingsChanged = { [weak self] newSettings in
             self?.updater.applySettings(newSettings)
+            let tabs = self?.settingsWindow?.contentViewController as? SettingsTabController
+            tabs?.updateLanguage(newSettings.language)
         }
         updater.onUpdateReadyChanged = { [weak manager] in
             manager?.rebuildStatusItems()
@@ -69,9 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
-        let hosting = NSHostingController(rootView: SettingsWindowView(store: store, updater: updater))
-        let window = NSWindow(contentViewController: hosting)
-        window.title = "Cadence Settings"
+        let tabs = SettingsTabController(store: store, updater: updater)
+        let window = NSWindow(contentViewController: tabs)
+        window.toolbarStyle = .preference
+        window.setContentSize(NSSize(width: 660, height: 520))
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.center()
         window.isReleasedWhenClosed = false

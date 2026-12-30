@@ -1,39 +1,65 @@
 import SwiftUI
 import AIBarCore
 
-struct SettingsWindowView: View {
-    let store: AppStore
-    let updater: AppUpdater
+final class SettingsTabController: NSTabViewController {
+    private var language: AppLanguage?
+
+    init(store: AppStore, updater: AppUpdater) {
+        super.init(nibName: nil, bundle: nil)
+        tabStyle = .toolbar
+        addPane(.tabGeneral, "gearshape", GeneralSettingsTab(store: store, updater: updater))
+        addPane(.tabAccounts, "person.2", AccountsSettingsTab(store: store))
+        addPane(.tabTemplates, "paintbrush", TemplatesSettingsTab(store: store))
+        addPane(.tabNotifications, "bell.badge", NotificationsSettingsTab(store: store))
+        addPane(.tabUpdates, "arrow.triangle.2.circlepath", UpdatesSettingsTab(store: store, updater: updater))
+        updateLanguage(store.settings.language)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func addPane<Content: View>(_ key: L10nKey, _ symbol: String, _ content: Content) {
+        let host = NSHostingController(rootView: content.formStyle(.grouped).toggleStyle(.switch))
+        let item = NSTabViewItem(viewController: host)
+        item.identifier = key.rawValue
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        addTabViewItem(item)
+    }
+
+    func updateLanguage(_ newLanguage: AppLanguage) {
+        guard language != newLanguage else { return }
+        language = newLanguage
+        title = "Cadence " + L10n.t(.settings, lang: newLanguage)
+        for item in tabViewItems {
+            guard let id = item.identifier as? String, let key = L10nKey(rawValue: id) else { continue }
+            let label = L10n.t(key, lang: newLanguage)
+            item.label = label
+            item.viewController?.title = label
+        }
+    }
+}
+
+private struct AppVersionRow: View {
+    let version: String
+    let lang: AppLanguage
 
     var body: some View {
-        let lang = store.settings.language
-        TabView {
-            GeneralSettingsTab(store: store)
-                .tabItem {
-                    Label(L10n.t(.tabGeneral, lang: lang), systemImage: "gearshape")
-                }
-
-            AccountsSettingsTab(store: store)
-                .tabItem {
-                    Label(L10n.t(.tabAccounts, lang: lang), systemImage: "person.2")
-                }
-
-            TemplatesSettingsTab(store: store)
-                .tabItem {
-                    Label(L10n.t(.tabTemplates, lang: lang), systemImage: "paintbrush")
-                }
-
-            NotificationsSettingsTab(store: store)
-                .tabItem {
-                    Label(L10n.t(.tabNotifications, lang: lang), systemImage: "bell.badge")
-                }
-
-            UpdatesSettingsTab(store: store, updater: updater)
-                .tabItem {
-                    Label(L10n.t(.tabUpdates, lang: lang), systemImage: "arrow.triangle.2.circlepath")
-                }
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 52, height: 52)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L10n.t(.appTitle, lang: lang))
+                    .font(.title2.bold())
+                Text("\(L10n.t(.currentVersionLabel, lang: lang))  \(version)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            Spacer()
         }
-        .frame(width: 660, height: 520)
+        .padding(.vertical, 4)
     }
 }
 
@@ -41,11 +67,16 @@ struct SettingsWindowView: View {
 
 private struct GeneralSettingsTab: View {
     @Bindable var store: AppStore
+    let updater: AppUpdater
 
     var body: some View {
         let lang = store.settings.language
         Form {
             Section {
+                AppVersionRow(version: updater.currentVersionString, lang: lang)
+            }
+
+            Section(L10n.t(.displaySettings, lang: lang)) {
                 Picker(L10n.t(.languageLabel, lang: lang), selection: $store.settings.language) {
                     Text(L10n.t(.langSystem, lang: lang)).tag(AppLanguage.system)
                     Text(L10n.t(.langKorean, lang: lang)).tag(AppLanguage.korean)
@@ -59,15 +90,13 @@ private struct GeneralSettingsTab: View {
                 .pickerStyle(.segmented)
 
                 Picker(L10n.t(.refreshIntervalLabel, lang: lang), selection: $store.settings.refreshIntervalMinutes) {
-                    Text("1 min").tag(1)
-                    Text("3 min").tag(3)
-                    Text("5 min").tag(5)
-                    Text("10 min").tag(10)
-                    Text("15 min").tag(15)
+                    ForEach([1, 3, 5, 10, 15], id: \.self) { minutes in
+                        Text(lang.resolvedIsKorean ? "\(minutes)분" : "\(minutes) min").tag(minutes)
+                    }
                 }
             }
 
-            Section {
+            Section(L10n.t(.behaviorSettings, lang: lang)) {
                 Toggle(L10n.t(.launchAtLoginLabel, lang: lang), isOn: $store.settings.launchAtLogin)
 
                 Toggle(isOn: $store.settings.privacyMode) {
@@ -89,7 +118,6 @@ private struct GeneralSettingsTab: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -103,54 +131,46 @@ private struct AccountsSettingsTab: View {
 
     var body: some View {
         let lang = store.settings.language
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Button {
-                    store.scanAndAddLocalAccounts()
-                } label: {
-                    Label(L10n.t(.scanLocalAccounts, lang: lang), systemImage: "magnifyingglass")
+        Form {
+            Section {
+                HStack {
+                    Button {
+                        store.scanAndAddLocalAccounts()
+                    } label: {
+                        Label(L10n.t(.scanLocalAccounts, lang: lang), systemImage: "magnifyingglass")
+                    }
+                    Spacer()
+                    Button {
+                        showingAddSheet = true
+                    } label: {
+                        Label(L10n.t(.addAccount, lang: lang), systemImage: "plus")
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-
-                Spacer()
-
-                if let msg = store.lastDiscoveryMessage {
-                    Text(msg)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            } footer: {
+                if let message = store.lastDiscoveryMessage {
+                    Text(message)
                 }
-
-                Button {
-                    showingAddSheet = true
-                } label: {
-                    Label(L10n.t(.addAccount, lang: lang), systemImage: "plus")
-                }
-                .buttonStyle(.borderedProminent)
             }
-            .padding()
-
-            Divider()
 
             if store.accounts.isEmpty {
-                VStack(spacing: 10) {
-                    Spacer()
-                    Image(systemName: "person.2.slash")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.secondary)
-                    Text(L10n.t(.noAccountsTitle, lang: lang))
-                        .font(.headline)
+                ContentUnavailableView {
+                    Label(L10n.t(.noAccountsTitle, lang: lang), systemImage: "person.2")
+                } description: {
                     Text(L10n.t(.noAccountsSubtitle, lang: lang))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.vertical, 36)
+                .listRowBackground(Color.clear)
             } else {
-                List {
-                    ForEach(store.accounts.sorted(by: { $0.sortOrder < $1.sortOrder })) { account in
+                Section(L10n.t(.tabAccounts, lang: lang)) {
+                    let accounts = store.accounts.sorted { $0.sortOrder < $1.sortOrder }
+                    ForEach(accounts) { account in
                         AccountSettingsRow(
                             account: account,
                             snapshot: store.snapshot(for: account.id),
                             lang: lang,
+                            canMoveUp: account.id != accounts.first?.id,
+                            canMoveDown: account.id != accounts.last?.id,
                             onTogglePin: { store.togglePin(id: account.id) },
                             onMoveUp: { store.moveAccount(id: account.id, direction: -1) },
                             onMoveDown: { store.moveAccount(id: account.id, direction: 1) },
@@ -177,10 +197,23 @@ private struct AccountSettingsRow: View {
     let account: AccountConfig
     let snapshot: UsageSnapshot?
     let lang: AppLanguage
+    let canMoveUp: Bool
+    let canMoveDown: Bool
     let onTogglePin: () -> Void
     let onMoveUp: () -> Void
     let onMoveDown: () -> Void
     let onEdit: () -> Void
+
+    private var authLabel: L10nKey {
+        switch account.auth.kind {
+        case .localAuto: .authLocalAuto
+        case .customProfilePath: .authCustomProfile
+        case .oauthToken: .authOAuthToken
+        case .sessionCookie: .authSessionCookie
+        case .adminOrAPIKey: .authAPIKey
+        case .demo: .demoMode
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -201,7 +234,7 @@ private struct AccountSettingsRow: View {
                         .foregroundStyle(account.accentColor.swiftUIColor)
                         .clipShape(Capsule())
                 }
-                Text("\(account.provider.displayName) · \(account.auth.kind.rawValue)")
+                Text("\(account.provider.displayName) · \(L10n.t(authLabel, lang: lang))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -219,11 +252,15 @@ private struct AccountSettingsRow: View {
                 Image(systemName: "chevron.up")
             }
             .buttonStyle(.borderless)
+            .disabled(!canMoveUp)
+            .help(L10n.t(.moveUp, lang: lang))
 
             Button(action: onMoveDown) {
                 Image(systemName: "chevron.down")
             }
             .buttonStyle(.borderless)
+            .disabled(!canMoveDown)
+            .help(L10n.t(.moveDown, lang: lang))
 
             Button(L10n.t(.editAccount, lang: lang), action: onEdit)
                 .buttonStyle(.bordered)
@@ -242,112 +279,42 @@ private struct TemplatesSettingsTab: View {
 
     var body: some View {
         let lang = store.settings.language
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                // Live Menu Bar Preview
+        Form {
+            Section {
+                Picker(L10n.t(.livePreviewLabel, lang: lang), selection: $previewDarkMenuBar) {
+                    Text(L10n.t(.previewDark, lang: lang)).tag(true)
+                    Text(L10n.t(.previewLight, lang: lang)).tag(false)
+                }
+                .pickerStyle(.segmented)
+
+                MenuBarLivePreviewStrip(store: store, isDark: previewDarkMenuBar)
+
+                Toggle(isOn: $store.settings.showWeeklyInMenuBar) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L10n.t(.showWeeklyInMenuBarLabel, lang: lang))
+                            .font(.system(size: 12, weight: .medium))
+                        Text(L10n.t(.showWeeklyInMenuBarDesc, lang: lang))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(store.settings.menuBarTemplate == .custom)
+            }
+
+            Section(L10n.t(.menuBarLayout, lang: lang)) {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(L10n.t(.livePreviewLabel, lang: lang))
-                            .font(.headline)
-                        Spacer()
-                        Picker("", selection: $previewDarkMenuBar) {
-                            Text("Dark").tag(true)
-                            Text("Light").tag(false)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 120)
+                    Picker(L10n.t(.menuBarLayout, lang: lang), selection: $store.settings.menuBarDisplayMode) {
+                        Text(L10n.t(.modeCombined, lang: lang)).tag(MenuBarDisplayMode.combined)
+                        Text(L10n.t(.modeSplit, lang: lang)).tag(MenuBarDisplayMode.split)
                     }
-
-                    MenuBarLivePreviewStrip(store: store, isDark: previewDarkMenuBar)
-
-                    Toggle(isOn: $store.settings.showWeeklyInMenuBar) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(L10n.t(.showWeeklyInMenuBarLabel, lang: lang))
-                                .font(.system(size: 12, weight: .medium))
-                            Text(L10n.t(.showWeeklyInMenuBarDesc, lang: lang))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .toggleStyle(.switch)
-                    .disabled(store.settings.menuBarTemplate == .custom)
-                    .padding(.top, 4)
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    Text(L10n.t(store.settings.menuBarDisplayMode == .combined ? .modeCombinedDesc : .modeSplitDesc, lang: lang))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
 
-                // Menu Bar Exposure Mode (Combined vs Split)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        ForEach(MenuBarDisplayMode.allCases) { mode in
-                            let selected = store.settings.menuBarDisplayMode == mode
-                            Button {
-                                store.settings.menuBarDisplayMode = mode
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack {
-                                        Text(L10n.t(mode == .combined ? .modeCombined : .modeSplit, lang: lang))
-                                            .font(.system(size: 12.5, weight: .semibold))
-                                        Spacer()
-                                        if selected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                    }
-                                    Text(L10n.t(mode == .combined ? .modeCombinedDesc : .modeSplitDesc, lang: lang))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .multilineTextAlignment(.leading)
-                                }
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
-                                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: 1))
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                // Menu Bar Templates Grid (6 presets + Custom)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.t(.tabTemplates, lang: lang) + " — Menu Bar")
-                        .font(.headline)
-
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(MenuBarTemplate.allCases) { tpl in
-                            let selected = store.settings.menuBarTemplate == tpl
-                            Button {
-                                store.settings.menuBarTemplate = tpl
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack {
-                                        Text(L10n.t(tpl.titleKey, lang: lang))
-                                            .font(.system(size: 12, weight: .semibold))
-                                        Spacer()
-                                        if selected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                    }
-                                    Text(L10n.t(tpl.descKey, lang: lang))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
-                                .padding(9)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
-                                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: 1))
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
+                TemplateGrid(selection: $store.settings.menuBarTemplate, lang: lang)
 
                 // Custom Format Pattern Editor
                 if store.settings.menuBarTemplate == .custom {
@@ -384,72 +351,72 @@ private struct TemplatesSettingsTab: View {
                             }
                         }
                     }
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.04)))
-                }
-
-                // Popover Dashboard Layout Templates + Live Preview
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(L10n.t(.tabTemplates, lang: lang) + " — Popover Dashboard")
-                        .font(.headline)
-
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(PopoverTemplate.allCases) { tpl in
-                            let selected = store.settings.popoverTemplate == tpl
-                            Button {
-                                store.settings.popoverTemplate = tpl
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack {
-                                        Text(L10n.t(tpl.titleKey, lang: lang))
-                                            .font(.system(size: 12, weight: .semibold))
-                                        Spacer()
-                                        if selected {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                    }
-                                    Text(L10n.t(tpl.descKey, lang: lang))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
-                                .padding(9)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
-                                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: 1))
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    // Live Popover Dashboard Preview
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(L10n.t(.popoverLivePreviewLabel, lang: lang))
-                                .font(.subheadline.bold())
-                            Spacer()
-                            Picker("", selection: $previewUseSampleData) {
-                                Text(L10n.t(.previewMyAccounts, lang: lang)).tag(false)
-                                Text(L10n.t(.previewSampleData, lang: lang)).tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                            .frame(width: 170)
-                        }
-
-                        PopoverDashboardLivePreviewBox(
-                            store: store,
-                            useSampleData: previewUseSampleData,
-                            isDark: previewDarkMenuBar
-                        )
-                    }
-                    .padding(.top, 4)
                 }
             }
-            .padding(16)
+
+            Section(L10n.t(.dashboardLayout, lang: lang)) {
+                TemplateGrid(selection: $store.settings.popoverTemplate, lang: lang)
+                Picker(L10n.t(.popoverLivePreviewLabel, lang: lang), selection: $previewUseSampleData) {
+                    Text(L10n.t(.previewMyAccounts, lang: lang)).tag(false)
+                    Text(L10n.t(.previewSampleData, lang: lang)).tag(true)
+                }
+                .pickerStyle(.segmented)
+
+                PopoverDashboardLivePreviewBox(
+                    store: store,
+                    useSampleData: previewUseSampleData,
+                    isDark: previewDarkMenuBar
+                )
+            }
+        }
+    }
+}
+
+private protocol SettingsTemplate: Identifiable, CaseIterable, Equatable {
+    var titleKey: L10nKey { get }
+    var descKey: L10nKey { get }
+}
+
+extension MenuBarTemplate: SettingsTemplate {}
+extension PopoverTemplate: SettingsTemplate {}
+
+private struct TemplateGrid<Template: SettingsTemplate>: View {
+    @Binding var selection: Template
+    let lang: AppLanguage
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            ForEach(Array(Template.allCases)) { template in
+                let selected = selection == template
+                Button {
+                    selection = template
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(selected ? Color.accentColor : .secondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.t(template.titleKey, lang: lang))
+                                .font(.headline)
+                            Text(L10n.t(template.descKey, lang: lang))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, minHeight: 78, alignment: .topLeading)
+                    .background(selected ? Color.accentColor.opacity(0.09) : Color.clear, in: .rect(cornerRadius: 10))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(selected ? Color.accentColor : Color(nsColor: .separatorColor))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
     }
 }
@@ -592,6 +559,11 @@ private struct NotificationsSettingsTab: View {
             Section {
                 Toggle(L10n.t(.notificationsEnableLabel, lang: lang), isOn: $store.settings.notificationsEnabled)
 
+                Toggle(L10n.t(.notifyOnResetLabel, lang: lang), isOn: $store.settings.notifyOnReset)
+                    .disabled(!store.settings.notificationsEnabled)
+            }
+
+            Section(L10n.t(.usageThresholds, lang: lang)) {
                 VStack(alignment: .leading) {
                     HStack {
                         Text(L10n.t(.warningThresholdLabel, lang: lang))
@@ -615,12 +587,8 @@ private struct NotificationsSettingsTab: View {
                     Slider(value: $store.criticalThresholdDouble, in: 70...99, step: 1)
                         .disabled(!store.settings.notificationsEnabled)
                 }
-
-                Toggle(L10n.t(.notifyOnResetLabel, lang: lang), isOn: $store.settings.notifyOnReset)
-                    .disabled(!store.settings.notificationsEnabled)
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -635,11 +603,13 @@ private struct UpdatesSettingsTab: View {
         Form {
             Section {
                 HStack {
-                    Text(L10n.t(.currentVersionLabel, lang: lang))
-                    Spacer()
-                    Text(updater.currentVersionString)
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                    AppVersionRow(version: updater.currentVersionString, lang: lang)
+                    Button {
+                        updater.checkForUpdates()
+                    } label: {
+                        Text(L10n.t(updater.updateReadyToInstall ? .updateReadyRestart : .checkForUpdates, lang: lang))
+                    }
+                    .disabled(!updater.canCheckForUpdates && !updater.updateReadyToInstall)
                 }
 
                 HStack(spacing: 8) {
@@ -661,19 +631,6 @@ private struct UpdatesSettingsTab: View {
                     Text(L10n.t(.channelBeta, lang: lang)).tag(UpdateChannel.beta)
                 }
             }
-
-            Section {
-                HStack {
-                    Button {
-                        updater.checkForUpdates()
-                    } label: {
-                        Text(updater.updateReadyToInstall ? L10n.t(.updateReadyRestart, lang: lang) : L10n.t(.checkForUpdates, lang: lang))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!updater.canCheckForUpdates && !updater.updateReadyToInstall)
-                }
-            }
         }
-        .formStyle(.grouped)
     }
 }

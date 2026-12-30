@@ -38,6 +38,15 @@ public enum L10nKey: String, Sendable {
     case weeklyWindow
 
     // Tabs
+    case displaySettings
+    case behaviorSettings
+    case usageThresholds
+    case menuBarLayout
+    case dashboardLayout
+    case previewDark
+    case previewLight
+    case moveUp
+    case moveDown
     case tabGeneral
     case tabAccounts
     case tabTemplates
@@ -191,6 +200,15 @@ public enum L10n {
         case .primaryWindow: "세션"
         case .weeklyWindow: "주간"
 
+        case .displaySettings: "언어 및 사용량 표시"
+        case .behaviorSettings: "앱 동작"
+        case .usageThresholds: "사용량 기준"
+        case .menuBarLayout: "메뉴 막대 레이아웃"
+        case .dashboardLayout: "대시보드 레이아웃"
+        case .previewDark: "다크"
+        case .previewLight: "라이트"
+        case .moveUp: "위로 이동"
+        case .moveDown: "아래로 이동"
         case .tabGeneral: "일반"
         case .tabAccounts: "계정"
         case .tabTemplates: "템플릿"
@@ -333,6 +351,15 @@ public enum L10n {
         case .primaryWindow: "Session"
         case .weeklyWindow: "Weekly"
 
+        case .displaySettings: "Language and Usage"
+        case .behaviorSettings: "App Behavior"
+        case .usageThresholds: "Usage Thresholds"
+        case .menuBarLayout: "Menu Bar Layout"
+        case .dashboardLayout: "Dashboard Layout"
+        case .previewDark: "Dark"
+        case .previewLight: "Light"
+        case .moveUp: "Move Up"
+        case .moveDown: "Move Down"
         case .tabGeneral: "General"
         case .tabAccounts: "Accounts"
         case .tabTemplates: "Templates"
